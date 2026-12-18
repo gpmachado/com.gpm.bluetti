@@ -139,7 +139,9 @@ class HomeBatteryDevice extends PowerStationDevice {
     }
     if ([pvIn, gridIn, acOut].some((v) => v === null)) return;
     // Positive = battery charging, negative = discharging (conversion losses ignored).
-    const net = pvIn + gridIn - acOut - (dcOut || 0) - (feedIn || 0);
+    // powerFeedBack is not subtracted: on the EP760 it repeats powerGridIn (same curve), so
+    // subtracting it cancelled the grid input.
+    const net = pvIn + gridIn - acOut - (dcOut || 0);
     await this._set('measure_power', net);
     await this._updateBackup({
       soc: this.getCapabilityValue('measure_battery'),
