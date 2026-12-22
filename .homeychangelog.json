@@ -114,5 +114,13 @@
   },
   "0.5.7": {
     "en": "New \"Home Battery\" device for the BLUETTI EP760 (with B500 batteries), contributed by Fabrice Demange: solar, grid, AC output and grid feed-in power, battery level, voltage and health, solar energy total, and the ESS switch as a sensor with a Flow trigger. Its powers come from the unit's last report in the cloud, every minute. An EP760 added earlier as a power station shows a warning: remove it and add it again as Home Battery. No change for the portable power stations."
+  },
+  "0.5.8": {
+    "en": "Security update of the library behind the real-time connection to the BLUETTI cloud (ws 8.23.4). No other changes.",
+    "nl": "Beveiligingsupdate van de bibliotheek achter de realtimeverbinding met de BLUETTI-cloud (ws 8.23.4). Verder geen wijzigingen.",
+    "de": "Sicherheitsupdate der Bibliothek für die Echtzeitverbindung zur BLUETTI-Cloud (ws 8.23.4). Sonst keine Änderungen.",
+    "fr": "Mise à jour de sécurité de la bibliothèque de la connexion en temps réel au cloud BLUETTI (ws 8.23.4). Aucun autre changement.",
+    "es": "Actualización de seguridad de la biblioteca de la conexión en tiempo real con la nube de BLUETTI (ws 8.23.4). Sin otros cambios.",
+    "it": "Aggiornamento di sicurezza della libreria della connessione in tempo reale al cloud BLUETTI (ws 8.23.4). Nessun'altra modifica."
   }
 }
