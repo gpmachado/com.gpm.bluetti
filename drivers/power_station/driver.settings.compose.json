@@ -195,11 +195,11 @@
         ],
         "hint": {
           "en": "Where the power readings come from. From the cloud, they lag 30-90 seconds while BLUETTI's real-time service is down. Bluetooth reads them directly from the power station: Homey must be within range, the power station must have no Bluetooth connection password set in the BLUETTI app, and while a read runs (5-15 s) the BLUETTI app cannot connect over Bluetooth. The AC, DC and ECO switches are then also sent over Bluetooth (through the cloud if Bluetooth fails); sleep mode and battery level still use the cloud. If a Bluetooth read fails, the cloud values are used.",
-          "nl": "Waar de vermogensmetingen vandaan komen. Uit de cloud lopen ze 30-90 seconden achter zolang de realtimedienst van BLUETTI uitvalt. Bluetooth leest ze rechtstreeks uit het powerstation: Homey moet binnen bereik zijn, er mag geen Bluetooth-verbindingswachtwoord ingesteld zijn in de BLUETTI-app, en tijdens een uitlezing (5-15 s) kan de BLUETTI-app geen Bluetooth-verbinding maken. De AC-, DC- en ECO-schakelaars worden dan ook via Bluetooth verstuurd (via de cloud als Bluetooth mislukt); slaapstand en batterijniveau gaan nog via de cloud. Mislukt een Bluetooth-uitlezing, dan worden de cloudwaarden gebruikt.",
+          "nl": "Waar de vermogensmetingen vandaan komen. Uit de cloud lopen ze 30-90 seconden achter zolang de realtimedienst van BLUETTI niet werkt. Bluetooth leest ze rechtstreeks uit het powerstation: Homey moet binnen bereik zijn, er mag geen Bluetooth-verbindingswachtwoord ingesteld zijn in de BLUETTI-app, en tijdens een uitlezing (5-15 s) kan de BLUETTI-app geen Bluetooth-verbinding maken. De AC-, DC- en ECO-schakelaars worden dan ook via Bluetooth verstuurd (via de cloud als Bluetooth mislukt); slaapstand en batterijniveau gaan nog via de cloud. Mislukt een Bluetooth-uitlezing, dan worden de cloudwaarden gebruikt.",
           "de": "Woher die Leistungswerte kommen. Aus der Cloud hinken sie 30-90 Sekunden hinterher, solange der Echtzeitdienst von BLUETTI ausfällt. Bluetooth liest sie direkt von der Powerstation: Homey muss in Reichweite sein, in der BLUETTI-App darf kein Bluetooth-Verbindungspasswort gesetzt sein, und während eines Abrufs (5-15 s) kann sich die BLUETTI-App nicht per Bluetooth verbinden. Die AC-, DC- und ECO-Schalter werden dann ebenfalls per Bluetooth gesendet (über die Cloud, falls Bluetooth fehlschlägt); Schlafmodus und Akkustand laufen weiter über die Cloud. Schlägt ein Bluetooth-Abruf fehl, werden die Cloud-Werte verwendet.",
           "fr": "D'où viennent les mesures de puissance. Depuis le cloud, elles ont 30 à 90 secondes de retard tant que le service temps réel de BLUETTI est en panne. Le Bluetooth les lit directement sur la station : Homey doit être à portée, aucun mot de passe de connexion Bluetooth ne doit être défini dans l'application BLUETTI, et pendant une lecture (5-15 s) l'application BLUETTI ne peut pas se connecter en Bluetooth. Les interrupteurs AC, DC et ECO sont alors aussi envoyés en Bluetooth (par le cloud si le Bluetooth échoue) ; le mode veille et le niveau de batterie passent toujours par le cloud. Si une lecture Bluetooth échoue, les valeurs du cloud sont utilisées.",
-          "es": "De dónde vienen las lecturas de potencia. Desde la nube llegan con 30-90 segundos de retraso mientras el servicio en tiempo real de BLUETTI no funcione. Bluetooth las lee directamente de la estación: Homey debe estar al alcance, no debe haber contraseña de conexión Bluetooth configurada en la app de BLUETTI y, durante una lectura (5-15 s), la app de BLUETTI no puede conectarse por Bluetooth. Los interruptores AC, DC y ECO también se envían entonces por Bluetooth (por la nube si Bluetooth falla); el modo reposo y el nivel de batería siguen usando la nube. Si una lectura Bluetooth falla, se usan los valores de la nube.",
-          "it": "Da dove arrivano le letture di potenza. Dal cloud arrivano con 30-90 secondi di ritardo finché il servizio in tempo reale di BLUETTI non funziona. Il Bluetooth le legge direttamente dalla power station: Homey deve essere nel raggio, nell'app BLUETTI non deve essere impostata una password di connessione Bluetooth e durante una lettura (5-15 s) l'app BLUETTI non può collegarsi via Bluetooth. Gli interruttori AC, DC ed ECO vengono allora inviati anche via Bluetooth (tramite il cloud se il Bluetooth non riesce); modalità sospensione e livello della batteria usano ancora il cloud. Se una lettura Bluetooth non riesce, vengono usati i valori del cloud."
+          "es": "De dónde vienen las lecturas de potencia. Desde la nube llegan con 30-90 segundos de retraso mientras el servicio en tiempo real de BLUETTI no funciona. Bluetooth las lee directamente de la estación: Homey debe estar al alcance, no debe haber contraseña de conexión Bluetooth configurada en la app de BLUETTI y, durante una lectura (5-15 s), la app de BLUETTI no puede conectarse por Bluetooth. Los interruptores AC, DC y ECO también se envían entonces por Bluetooth (por la nube si Bluetooth falla); el modo reposo y el nivel de batería siguen usando la nube. Si una lectura Bluetooth falla, se usan los valores de la nube.",
+          "it": "Da dove arrivano le letture di potenza. Dal cloud arrivano con 30-90 secondi di ritardo mentre il servizio in tempo reale di BLUETTI è fuori uso. Il Bluetooth le legge direttamente dalla power station: Homey deve essere nel raggio, nell'app BLUETTI non deve essere impostata una password di connessione Bluetooth e durante una lettura (5-15 s) l'app BLUETTI non può collegarsi via Bluetooth. Gli interruttori AC, DC ed ECO vengono allora inviati anche via Bluetooth (tramite il cloud se il Bluetooth non riesce); modalità sospensione e livello della batteria usano ancora il cloud. Se una lettura Bluetooth non riesce, vengono usati i valori del cloud."
         }
       },
       {
@@ -311,6 +311,79 @@
           "fr": "Dernière lecture",
           "es": "Última lectura",
           "it": "Ultima lettura"
+        },
+        "value": "–"
+      }
+    ]
+  },
+  {
+    "type": "group",
+    "label": {
+      "en": "Firmware (read over Bluetooth)",
+      "nl": "Firmware (via Bluetooth uitgelezen)",
+      "de": "Firmware (per Bluetooth gelesen)",
+      "fr": "Firmware (lu en Bluetooth)",
+      "es": "Firmware (leído por Bluetooth)",
+      "it": "Firmware (letto via Bluetooth)"
+    },
+    "children": [
+      {
+        "id": "fw_arm",
+        "type": "label",
+        "label": {
+          "en": "ARM",
+          "nl": "ARM",
+          "de": "ARM",
+          "fr": "ARM",
+          "es": "ARM",
+          "it": "ARM"
+        },
+        "value": "–",
+        "hint": {
+          "en": "Firmware versions of the power station, read together with the network details.",
+          "nl": "Firmwareversies van de powerstation, samen met de netwerkgegevens uitgelezen.",
+          "de": "Firmware-Versionen der Powerstation, zusammen mit den Netzwerkdaten gelesen.",
+          "fr": "Versions du firmware de la station, lues en même temps que les détails du réseau.",
+          "es": "Versiones de firmware de la estación, leídas junto con los datos de red.",
+          "it": "Versioni firmware della power station, lette insieme ai dati di rete."
+        }
+      },
+      {
+        "id": "fw_dsp",
+        "type": "label",
+        "label": {
+          "en": "DSP",
+          "nl": "DSP",
+          "de": "DSP",
+          "fr": "DSP",
+          "es": "DSP",
+          "it": "DSP"
+        },
+        "value": "–"
+      },
+      {
+        "id": "fw_bms",
+        "type": "label",
+        "label": {
+          "en": "BMS (battery)",
+          "nl": "BMS (batterij)",
+          "de": "BMS (Akku)",
+          "fr": "BMS (batterie)",
+          "es": "BMS (batería)",
+          "it": "BMS (batteria)"
+        },
+        "value": "–"
+      },
+      {
+        "id": "fw_iot",
+        "type": "label",
+        "label": {
+          "en": "IoT (Wi-Fi)",
+          "nl": "IoT (wifi)",
+          "de": "IoT (WLAN)",
+          "fr": "IoT (Wi-Fi)",
+          "es": "IoT (Wi-Fi)",
+          "it": "IoT (Wi-Fi)"
         },
         "value": "–"
       }

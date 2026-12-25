@@ -47,3 +47,14 @@ test('notifications name the serial nested or flat', () => {
   stomp._onNotify(JSON.stringify({ data: 'x' }));
   assert.deepStrictEqual(seen, ['A1', 'B2']);
 });
+
+test('passes on the payload of a real-time status only', () => {
+  const stomp = new BluettiStomp({ getConnectInfo: async () => ({}), log: () => {}, error: () => {} });
+  const seen = [];
+  stomp.on('deviceChanged', (sn, payload) => seen.push([sn, payload]));
+  const payload = { powerAcOut: '16' };
+  stomp._onNotify(JSON.stringify({ data: { message: { deviceSn: 'A1', messageType: 'DEVICE_REALTIME_STATUS', payload } } }));
+  stomp._onNotify(JSON.stringify({ message: 'OK', data: { deviceSn: 'A1', messageType: 'DEVICE_REALTIME_STATUS', payload } }));
+  stomp._onNotify(JSON.stringify({ data: { message: { deviceSn: 'A1', messageType: 'OTHER', payload } } }));
+  assert.deepStrictEqual(seen, [['A1', payload], ['A1', payload], ['A1', null]]);
+});

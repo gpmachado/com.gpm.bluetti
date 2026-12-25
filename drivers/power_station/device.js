@@ -4,6 +4,7 @@ const Homey = require('homey');
 const { BluettiAuthError } = require('../../lib/BluettiCloud');
 const { BluettiBleReader } = require('../../lib/ble/BluettiBleReader');
 const { maskSn, formatStates } = require('../../lib/diag');
+const { parsePush } = require('../../lib/push');
 const { isLastAliveModel } = require('../../lib/models');
 
 // fnCode (BLUETTI cloud) → numeric capability. Verified on Elite 30 V2.
@@ -32,6 +33,16 @@ const OPTIONAL_SWITCHES = {
       en: 'Sleep mode', nl: 'Slaapstand', de: 'Schlafmodus', fr: 'Mode veille', es: 'Modo reposo', it: 'Modalità sospensione',
     },
   },
+};
+// Sensors only read over Bluetooth, added with their first valid value: a model may not have them.
+const BLE_SENSORS = {
+  // Only while Bluetooth is the power source: read any less often, an old voltage would hide a power cut.
+  'measure_voltage.grid': {
+    title: {
+      en: 'Grid voltage', nl: 'Netspanning', de: 'Netzspannung', fr: 'Tension secteur', es: 'Tensión de red', it: 'Tensione di rete',
+    },
+  },
+  bluetti_soh: null,
 };
 // Reports in a row without an optional switch before it is removed.
 const OPTIONAL_REMOVE_AFTER = 3;
@@ -116,6 +127,9 @@ const COMMAND_HOLD_MS = 2 * 60000;
 const UNCONFIRMED_REREAD_MS = [20000, 45000, 90000];
 // Coalesce bursts of real-time notifications into one read.
 const NOTIFY_DEBOUNCE_MS = 1500;
+// Notifications that carry the powers come about every 30 s. The rest is read from the cloud at most
+// this often because of them: BLUETTI plans rate limits on that request.
+const PUSH_POLL_SPACING_MS = 60000;
 // Safety-net polling while the real-time link is connected.
 const REALTIME_POLL_SEC = 300;
 // Gaps of 5–6 min between notifications are normal while the readings keep changing a little.
@@ -639,12 +653,26 @@ class PowerStationDevice extends Homey.Device {
     if (this._blePowerTimer) this.homey.clearInterval(this._blePowerTimer);
     this._blePowerTimer = null;
     this._blePowerIntervalMs = (Number(this.getSetting('ble_power_interval')) || 0) * 1000;
-    if (!this._blePowerIntervalMs) return;
+    if (!this._blePowerIntervalMs) {
+      if (this.hasCapability('measure_voltage.grid')) this.removeCapability('measure_voltage.grid').catch(this.error);
+      return;
+    }
     this._blePowerTimer = this.homey.setInterval(() => this._blePowerTick(), this._blePowerIntervalMs);
     this.homey.setTimeout(() => this._blePowerTick(), 3000);
   }
 
+  async _setBleSensor(capability, value) {
+    if (value === null) return;
+    if (!this.hasCapability(capability)) {
+      await this.addCapability(capability);
+      if (BLE_SENSORS[capability]) await this.setCapabilityOptions(capability, BLE_SENSORS[capability]);
+    }
+    await this._set(capability, value);
+  }
+
   _blePowerTick(force = false) {
+    // Reads fail or pause (a phone holds the link): unknown rather than an old voltage.
+    if (!this._deleted && this._blePowerIntervalMs && !this._blePowersRecent()) this._set('measure_voltage.grid', null);
     if (this._deleted || !this._blePowerIntervalMs || this._bleBusy) return;
     if (!force && Date.now() < (this._bleBackoffUntil || 0)) return;
     this._bleRead().catch((err) => {
@@ -726,6 +754,10 @@ class PowerStationDevice extends Homey.Device {
     const [pvIn, gridIn, acOut, dcOut] = read;
     if (!this._lastAliveAppliedAt) this.log(`Powers from the unit's last report: grid ${gridIn} W, AC ${acOut} W, PV ${pvIn} W, DC ${dcOut} W`);
     this._lastAliveAppliedAt = Date.now();
+    await this._applyPowers({ pvIn, gridIn, acOut, dcOut });
+  }
+
+  async _applyPowers({ pvIn, gridIn, acOut, dcOut }) {
     await this._set('measure_power.pv_in', pvIn);
     await this._set('measure_power.grid_in', gridIn);
     await this._set('measure_power.ac_out', acOut);
@@ -811,20 +843,61 @@ class PowerStationDevice extends Homey.Device {
     await this.setCapabilityValue(capability, value).catch(this.error);
   }
 
-  // The cloud pushed "this device changed": re-read soon, coalescing bursts.
-  onCloudNotification() {
+  // The cloud pushed "this device changed", usually with the powers: show those at once and read the
+  // rest within a minute. Without usable readings, re-read soon.
+  onCloudNotification(payload = null) {
     this._stats.notifies += 1;
     this._notifyTotal = (this._notifyTotal || 0) + 1;
-    if (this.detailedLog) this.log('Real-time notification from cloud');
-    const notifiedAt = Date.now();
-    if (this._notifyTimer) return;
+    const push = parsePush(payload);
+    if (this.detailedLog) {
+      this.log(`Real-time notification from cloud${push
+        ? `: grid ${push.gridIn} W, AC ${push.acOut} W, PV ${push.pvIn} W, DC ${push.dcOut} W,`
+          + ` ${Math.round((Date.now() - push.at) / 1000)} s old` : ' without usable powers'}`);
+    }
+    this._notifiedAt = Date.now();
+    this._schedulePushPoll(Boolean(push) && this._applyPush(push));
+  }
+
+  // Shows the readings of a push. Returns false when the cloud should be read right away instead.
+  _applyPush(push) {
+    // Not before a normal cloud read, and only for a model whose powers come from there.
+    if (this._online !== true || this._viaBle || this._placeholderSince || !this._reportedFnCodes
+      || !POWER_FNCODES.every((fnCode) => this._reportedFnCodes.has(fnCode))) return false;
+    // Late or out of order: what is on screen is newer.
+    if (push.at <= (this._lastPollStart || 0) || push.at <= (this._lastPushAt || 0)) return true;
+    const powers = [push.pvIn, push.gridIn, push.acOut, push.dcOut];
+    if (powers.every((v) => v === 0)) {
+      // Real, or a unit that is reconnecting: a cloud read can tell (it has the battery level).
+      return ['pv_in', 'grid_in', 'ac_out', 'dc_out'].every((id) => !this.getCapabilityValue(`measure_power.${id}`));
+    }
+    this._lastPushAt = push.at;
+    // Bluetooth chosen as the power source: its readings win while they are recent.
+    if (!(this._blePowerIntervalMs && (this._bleBusy || this._blePowersRecent()))) this._applyPowers(push).catch(this.error);
+    // A push from around a command can still hold the state before it.
+    if (push.ac !== null && push.at > (this._lastCommandAt || 0) + POST_COMMAND_POLL_MS) {
+      this._reportedOutputState('ac', push.ac, 'cloud').catch(this.error);
+    }
+    return true;
+  }
+
+  // One planned read, at the earliest time asked for.
+  _schedulePushPoll(spaced) {
+    const now = Date.now();
+    const due = Math.max(now + NOTIFY_DEBOUNCE_MS, spaced ? (this._lastPollStart || 0) + PUSH_POLL_SPACING_MS : 0);
+    if (this._notifyTimer) {
+      if (this._notifyDue <= due) return;
+      this.homey.clearTimeout(this._notifyTimer);
+    }
+    this._notifyDue = due;
     this._notifyTimer = this.homey.setTimeout(() => {
       this._notifyTimer = null;
-      // A read that started after the notification already has the new values.
-      if (this._lastPollStart >= notifiedAt) return;
-      if (this._polling) this._pollAgain = true;
+      // A read that started after the last notification already has the new values.
+      if (this._lastPollStart >= this._notifiedAt) return;
+      // Another read ran in between: keep the distance to that one.
+      if (spaced && Date.now() - this._lastPollStart < PUSH_POLL_SPACING_MS - NOTIFY_DEBOUNCE_MS) this._schedulePushPoll(true);
+      else if (this._polling) this._pollAgain = true;
       else this.restartPolling();
-    }, NOTIFY_DEBOUNCE_MS);
+    }, due - now);
   }
 
   // ── Bluetooth fallback ─────────────────────────────────────────────────────
@@ -922,7 +995,7 @@ class PowerStationDevice extends Homey.Device {
     }
   }
 
-  // ── Network details over Bluetooth ─────────────────────────────────────────
+  // ── Network, firmware and battery health over Bluetooth ────────────────────
 
   _startNetworkTimer() {
     if (this._networkTimer) this.homey.clearInterval(this._networkTimer);
@@ -934,7 +1007,7 @@ class PowerStationDevice extends Homey.Device {
     }, NETWORK_FIRST_MS);
   }
 
-  // Shows the unit's Wi-Fi connection in the device settings. Only with the Bluetooth fallback on
+  // Shows the unit's Wi-Fi connection and firmware in the device settings. Only with the Bluetooth fallback on
   // (the user agreed to Bluetooth reads), and not while a phone holds the link.
   async _readNetworkInfo() {
     if (this._deleted || !this.getSetting('ble_fallback') || this._networkBusy) return;
@@ -942,10 +1015,14 @@ class PowerStationDevice extends Homey.Device {
     this._networkBusy = true;
     try {
       const started = Date.now();
-      const net = await this._bleExclusive(() => this._bleWithAd((ad) => this.ble.readNetwork(ad)));
+      const { network: net, firmware, health } = await this._bleExclusive(
+        () => this._bleWithAd((ad) => this.ble.readDetails(ad)),
+      );
       // SSID and MAC stay out of the log: diagnostic reports carry it.
-      this.log(`Network details read over Bluetooth in ${Date.now() - started} ms: ip=${net.ip || '–'}`
-        + ` signal=${net.rssi === null ? '–' : `${net.rssi} dBm`}`);
+      this.log(`Unit details read over Bluetooth in ${Date.now() - started} ms: ip=${net.ip || '–'}`
+        + ` signal=${net.rssi === null ? '–' : `${net.rssi} dBm`}`
+        + ` firmware=${Object.entries(firmware).map(([part, version]) => `${part}:${version || '–'}`).join(',')}`
+        + ` health=${health === null ? '–' : `${health}%`}`);
       const time = new Date().toLocaleString('en-GB', {
         timeZone: this.homey.clock.getTimezone(), day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
       });
@@ -956,10 +1033,15 @@ class PowerStationDevice extends Homey.Device {
         net_netmask: net.netmask || '–',
         net_mac: net.mac || '–',
         net_read: time,
+        fw_arm: firmware.arm || '–',
+        fw_dsp: firmware.dsp || '–',
+        fw_bms: firmware.bms || '–',
+        fw_iot: firmware.iot || '–',
       }).catch(this.error);
+      await this._setBleSensor('bluetti_soh', health);
     } catch (err) {
       this._noteError(err);
-      this.error('Network details over Bluetooth failed:', err.message);
+      this.error('Unit details over Bluetooth failed:', err.message);
     } finally {
       this._networkBusy = false;
     }
@@ -1006,6 +1088,7 @@ class PowerStationDevice extends Homey.Device {
       this._stats.bleReads += 1;
       this.log(`Bluetooth read in ${Date.now() - started} ms:`, JSON.stringify(values), 'outputs:', JSON.stringify(outputs));
       await this._applyBleValues(values);
+      if (this._blePowerIntervalMs) await this._setBleSensor('measure_voltage.grid', values.grid_voltage).catch(this.error);
       for (const [output, on] of Object.entries(outputs)) await this._reportedOutputState(output, on, 'power station');
       const time = new Date().toLocaleTimeString('en-GB', { timeZone: this.homey.clock.getTimezone() });
       await this.setSettings({
@@ -1112,6 +1195,7 @@ class PowerStationDevice extends Homey.Device {
         // COMMAND_HOLD_MS flips it back.
         this.log(`Command ${fnCode} → ${on ? 1 : 0} not confirmed in time, keeping the switch while the power station applies it`);
         this._commandedSincePoll = true;
+        this._lastCommandAt = Date.now();
         this._holdCommand(output, on);
         if (this.hasCapability(`onoff.${output}`)) await this._setOutputState(output, on, 'Homey');
         for (const delay of UNCONFIRMED_REREAD_MS) this.homey.setTimeout(() => !this._deleted && this.poll(), delay);
@@ -1134,6 +1218,7 @@ class PowerStationDevice extends Homey.Device {
     }
 
     this._commandedSincePoll = true;
+    this._lastCommandAt = Date.now();
     this._holdCommand(output, on);
     if (this.hasCapability(`onoff.${output}`)) await this._setOutputState(output, on, 'Homey');
     this.restartPolling(POST_COMMAND_POLL_MS);

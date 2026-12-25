@@ -21,5 +21,5 @@
   "setable": false,
   "insights": true,
   "uiComponent": null,
-  "icon": "/assets/capabilities/discharge.svg"
+  "icon": "/assets/capabilities/time_to_empty.svg"
 }

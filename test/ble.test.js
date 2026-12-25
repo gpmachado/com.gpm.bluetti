@@ -170,7 +170,7 @@ test('reads an encrypted power station end to end', async () => {
   assert.strictEqual(found, ad);
   const { values } = await reader.read(found);
   assert.deepStrictEqual(values, {
-    soc: 87, time_remaining_min: 1986, dc_output_power: 0, ac_output_power: 197, dc_input_power: 0, ac_input_power: 374,
+    soc: 87, time_remaining_min: 1986, dc_output_power: 0, ac_output_power: 197, dc_input_power: 0, ac_input_power: 374, grid_voltage: 0,
   });
 });
 
@@ -227,7 +227,7 @@ test('handles notifications delivered three times and early answers', async () =
   });
   const { values } = await reader.read(ad);
   assert.deepStrictEqual(values, {
-    soc: 87, time_remaining_min: 1986, dc_output_power: 0, ac_output_power: 197, dc_input_power: 0, ac_input_power: 374,
+    soc: 87, time_remaining_min: 1986, dc_output_power: 0, ac_output_power: 197, dc_input_power: 0, ac_input_power: 374, grid_voltage: 0,
   });
   assert.ok(lines.some((l) => /frames: p1 p3 e4 e6;/.test(l)), lines.join('\n'));
 });
@@ -289,4 +289,37 @@ test('decodeNetwork reads the byte-swapped Wi-Fi status block (EL30V2 probe)', (
   assert.deepStrictEqual(decodeNetwork(Array(30).fill(null)), {
     ssid: null, ip: null, gateway: null, netmask: null, rssi: null, mac: null,
   });
+});
+
+// Values read from an EL30V2 on 2026-12-25.
+const EL30V2_DETAILS = {
+  1112: 3, 1113: 1, 1114: 23705, 1115: 3, 1116: 2, 1117: 23603, 1118: 3, 1119: 3, 1120: 43173, 1121: 1, 1314: 1297, 6114: 96, 11014: 15982, 11015: 12,
+};
+
+test('reads firmware versions and battery health along with the network details', async () => {
+  const station = simulatedPowerStation();
+  Object.assign(station.registers, EL30V2_DETAILS);
+  const { firmware, health } = await newReader().readDetails(station);
+  assert.deepStrictEqual(firmware, { arm: '2203.13', dsp: '2202.11', bms: '1087.09', iot: '8024.14' });
+  assert.strictEqual(health, 96);
+});
+
+test('a model without the firmware and health registers still gives its network details', async () => {
+  const refused = [...Array.from({ length: 10 }, (_, i) => 1112 + i), 6114, 11014, 11015];
+  const { firmware, health, network } = await newReader().readDetails(simulatedPowerStation({ refused }));
+  assert.deepStrictEqual(firmware, { arm: null, dsp: null, bms: null, iot: null });
+  assert.strictEqual(health, null);
+  assert.ok(network);
+});
+
+test('grid voltage: 0 V without the grid, null when refused or not supported', async () => {
+  const read = async (options, value) => {
+    const station = simulatedPowerStation(options);
+    station.registers[1314] = value;
+    return (await newReader().read(station)).values.grid_voltage;
+  };
+  assert.strictEqual(await read({}, 1297), 129.7);
+  assert.strictEqual(await read({}, 0), 0);
+  assert.strictEqual(await read({}, 404), null);
+  assert.strictEqual(await read({ refused: [1314] }, 1297), null);
 });

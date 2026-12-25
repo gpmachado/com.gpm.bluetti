@@ -33,7 +33,7 @@ class BluettiApp extends Homey.App {
       log: (...args) => this.log(...args),
       error: (...args) => this.error(...args),
     });
-    this.realtime.on('deviceChanged', (sn) => this._onDeviceChanged(sn));
+    this.realtime.on('deviceChanged', (sn, payload) => this._onDeviceChanged(sn, payload));
     this.realtime.on('authError', (code) => this._onRealtimeAuthError(code));
 
     this.outputChangedTrigger = this.homey.flow.getDeviceTriggerCard('output_changed')
@@ -92,10 +92,10 @@ class BluettiApp extends Homey.App {
     else this.updateRealtime();
   }
 
-  _onDeviceChanged(sn) {
+  _onDeviceChanged(sn, payload) {
     this._silentRestarts = 0;
     const device = this._devices().find((d) => String(d.getData().id) === sn);
-    if (device) device.onCloudNotification();
+    if (device) device.onCloudNotification(payload);
     else this.log(`Real-time notification for a power station not added to Homey (${maskSn(sn)})`);
   }
 
