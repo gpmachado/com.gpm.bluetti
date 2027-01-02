@@ -8,9 +8,14 @@
   power per input and no grid energy.
 - Wanted by the owner: power per solar input (input 4 is a separate string behind an inverter) and daily
   grid energy. Grid voltage and frequency are not needed.
-- Next: a test version reading over Bluetooth, read-only and infrequent (night battery drain was reported
-  with frequent polling). The owner agreed to test. Registers: bluetti-bt-lib PR 120 (still open): solar
-  inputs 1-3 at 1212, 1220, 1228; grid energy totals at 156 (import) and 158 (export). Input 4 is not mapped.
+- Next: the owner runs `tools/ep760_read.py` (read only, tested on an Elite 30 V2) while input 4 produces
+  and while selling to the grid. Then add a Bluetooth reading to the driver, infrequent: night battery
+  drain was reported with frequent polling.
+- Solar inputs, one every 8 registers: type (100 DC, 101 AC), power, voltage, current from 1211, 1219, 1227
+  and 1235 (input 4: confirmed on an EP2000, not on an EP760). Totals, 32-bit, low word first: 142 load,
+  144 solar, 146 grid, energy 152 load, 154 solar, 156 from grid, 158 to grid.
+- An EP760 was reported without Bluetooth encryption: our reader always waits for the handshake. Its
+  Bluetooth name can start with PBOX or EP760.
 - `powerFeedBack` repeats the grid input, so "Grid feed-in" shows a copy of it. Needs a report taken while
   the unit really exports: then fix or remove that reading, and check the battery power during export.
 
@@ -31,6 +36,8 @@
 
 ## Ideas
 
+- Energy sensors for the Elite 30 V2: 152 (consumption) and 156 (from grid) hold plausible totals. Compare
+  them with the BLUETTI app first.
 - Charging mode (2020), power lifting (2021), ECO limits (2015-2019): commands that change how the unit
   behaves, so only on request.
 - Local Modbus TCP for models that have it (Apex 300, AC200L, AC300, AC500...), if owners show up.
