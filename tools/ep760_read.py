@@ -82,9 +82,9 @@ FIELDS = {
     1500: ("AC output frequency", 1, 0.1, "Hz"),
     1501: ("AC output energy", 2, 0.1, "kWh"),
     1508: ("Inverter phases", 1, 1, ""),
-    1510: ("AC output power", 1, 1, "W"),
-    1511: ("AC output voltage", 1, 0.1, "V"),
-    1512: ("AC output current", 1, 0.1, "A"),
+    1510: ("Inverter power", 1, 1, "W"),
+    1511: ("Inverter voltage", 1, 0.1, "V"),
+    1512: ("Inverter current", 1, 0.1, "A"),
 }
 for _n in range(1, 6):
     _base = 1210 + 8 * (_n - 1)
