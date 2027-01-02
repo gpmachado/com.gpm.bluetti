@@ -1,22 +1,22 @@
 # TODO
 
-## Next version
-
-- Mask the serial number in the "BLE scan ... no match" log line, as the other lines do.
-
 ## Waiting for data
 
 ### EP760 (Home Battery): more readings
 
-- Possible: grid import/export energy, grid voltage and frequency, power per solar string.
-- First check which of these the unit's last report (`getDeviceLastAlive`) carries: needs a diagnostics
-  report from an EP760 with "Detailed logging" on.
-- Otherwise over Bluetooth, read-only and infrequent (night battery drain was reported with frequent
-  polling). Registers: bluetti-bt-lib PR 120 (still open).
+- Checked on 2027-01-01: the unit's last report (`getDeviceLastAlive`) has the total solar power only, no
+  power per input and no grid energy.
+- Wanted by the owner: power per solar input (input 4 is a separate string behind an inverter) and daily
+  grid energy. Grid voltage and frequency are not needed.
+- Next: a test version reading over Bluetooth, read-only and infrequent (night battery drain was reported
+  with frequent polling). The owner agreed to test. Registers: bluetti-bt-lib PR 120 (still open): solar
+  inputs 1-3 at 1212, 1220, 1228; grid energy totals at 156 (import) and 158 (export). Input 4 is not mapped.
+- `powerFeedBack` repeats the grid input, so "Grid feed-in" shows a copy of it. Needs a report taken while
+  the unit really exports: then fix or remove that reading, and check the battery power during export.
 
 ### Other portable models
 
-- Only the Elite 30 V2 is tested. Collect 0.5.8 reports: powers, battery health, firmware.
+- Only the Elite 30 V2 is tested. Collect 0.5.8+ reports: powers, battery health, firmware.
 - Register maps in bluetti-bt-lib: Elite 100 V2, Premium 100 V2; Elite 200 V2 in PR 116 (open).
 
 ## Only if someone reports it

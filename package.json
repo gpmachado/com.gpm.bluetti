@@ -1,6 +1,6 @@
 {
   "name": "com.gpm.bluetti",
-  "version": "0.5.8",
+  "version": "0.5.9",
   "main": "app.js",
   "license": "MIT",
   "engines": {
